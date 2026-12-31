@@ -1,0 +1,6 @@
+# Private: your mail summaries, choices and settings. Never commit these.
+data/
+config.json
+
+__pycache__/
+.DS_Store
