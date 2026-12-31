@@ -11,6 +11,9 @@ foreach ($path in @(
         'HKCU:\Software\Classes\AppUserModelId\InboxDashboard')) {
     if (Test-Path $path) { Remove-Item $path -Recurse -Confirm:$false }
 }
+if (Get-ScheduledTask -TaskName 'Inbox dashboard' -ErrorAction SilentlyContinue) {
+    Unregister-ScheduledTask -TaskName 'Inbox dashboard' -Confirm:$false
+}
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' InboxDashboard -ErrorAction SilentlyContinue
 Write-Host 'Removed. Your saved results are still in the data folder.'
 exit 0

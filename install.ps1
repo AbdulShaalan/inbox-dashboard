@@ -52,7 +52,28 @@ Set-ItemProperty $key DisplayName 'Inbox dashboard'
 # Older versions used a shortcut in the Startup folder.
 $old = Join-Path ([Environment]::GetFolderPath('Startup')) 'Inbox dashboard widget.lnk'
 if (Test-Path $old) { Remove-Item $old -Confirm:$false }
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' InboxDashboard "`"$python`" `"$root\widget.pyw`""
+
+# A sign-in task starts at once. Entries in the Run key wait for every other startup
+# program, which can take minutes, so that is used only if the task is refused.
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$account = "$env:USERDOMAIN\$env:USERNAME"
+$task = @{
+    TaskName  = 'Inbox dashboard'
+    Action    = New-ScheduledTaskAction -Execute $python -Argument "`"$root\widget.pyw`"" -WorkingDirectory $root
+    Trigger   = New-ScheduledTaskTrigger -AtLogOn -User $account
+    Principal = New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Limited
+    # No time limit, on battery too, and at normal instead of background priority.
+    Settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+        -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 5
+}
+try {
+    $null = Register-ScheduledTask @task -Force
+    $usesTask = $true
+    Remove-ItemProperty $run InboxDashboard -ErrorAction SilentlyContinue
+} catch {
+    $usesTask = $false
+    Set-ItemProperty $run InboxDashboard "`"$python`" `"$root\widget.pyw`""
+}
 
 # A web shortcut, because ordinary ones cannot hold every folder name.
 $desktop = [Environment]::GetFolderPath('Desktop')
@@ -62,5 +83,6 @@ $link = ([Uri]"$root\data\dashboard.html").AbsoluteUri
 [IO.File]::WriteAllText((Join-Path $desktop 'Inbox dashboard.url'),
     "[InternetShortcut]`r`nURL=$link`r`nIconFile=$env:SystemRoot\System32\imageres.dll`r`nIconIndex=15`r`n")
 
-Start-Process $python -ArgumentList "`"$root\widget.pyw`"" -WorkingDirectory $root
+if ($usesTask) { Start-ScheduledTask 'Inbox dashboard' }
+else { Start-Process $python -ArgumentList "`"$root\widget.pyw`"" -WorkingDirectory $root }
 Write-Host "`nInstalled. The widget is on your desktop and will start with Windows."
