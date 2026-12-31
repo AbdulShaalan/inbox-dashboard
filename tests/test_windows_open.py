@@ -26,9 +26,13 @@ def load(name):
 widget, review = load("widget"), load("review")
 
 
+def labels(parent):
+    found = [parent] if isinstance(parent, tk.Label) else []
+    return found + [l for child in parent.winfo_children() for l in labels(child)]
+
+
 def texts(parent):
-    found = [parent.cget("text")] if isinstance(parent, tk.Label) else []
-    return found + [t for child in parent.winfo_children() for t in texts(child)]
+    return [label.cget("text") for label in labels(parent)]
 
 
 class WidgetWindow(unittest.TestCase):
@@ -66,6 +70,14 @@ class WidgetWindow(unittest.TestCase):
         window.mark_done(self.state["items"]["2"])
         self.assertIn("Needs attention (1)", " ".join(texts(window.root)))
         self.assertEqual(len(self.notes), count)
+
+    def test_links_open_with_one_click(self):
+        with mock.patch.object(widget.Widget, "open_review") as opened:
+            window = self.open(auto_check=False)
+            link = next(l for l in labels(window.root) if l.cget("text") == "Clear out promotions")
+            link.event_generate("<Button-1>")
+            window.root.update()
+        self.assertEqual(opened.call_count, 1)
 
     def test_startup_summary_waits_for_a_check_that_works(self):
         self.state["last_check"] = (datetime.now() - timedelta(days=1)).isoformat()
@@ -111,6 +123,19 @@ class ReviewWindow(unittest.TestCase):
         choices = clear.load_choices()
         self.assertEqual(choices["senders"], {"news@shop.test": "clear", "poems@x.test": "keep"})
         self.assertTrue(choices["approved_at"] and choices["unsubscribed"]["news@shop.test"]["ok"])
+
+
+    def test_asking_again_brings_the_open_window_forward(self):
+        data, _ = run_clear([bulk("1")], move_mail=False)
+        store.write_json(clear.CLEAR_FILE, data)
+        with open(store.DATA / "review.lock", "w") as lock:
+            self.assertTrue(system.lock(lock))
+            window = review.Review()
+            self.addCleanup(window.root.destroy)
+            with mock.patch.object(window, "come_forward") as forward:
+                review.main()   # a second copy: signals the first one and leaves
+                window.watch_signal()
+            self.assertEqual(forward.call_count, 1)
 
 
 class ThisComputer(unittest.TestCase):

@@ -83,6 +83,16 @@ $link = ([Uri]"$root\data\dashboard.html").AbsoluteUri
 [IO.File]::WriteAllText((Join-Path $desktop 'Inbox dashboard.url'),
     "[InternetShortcut]`r`nURL=$link`r`nIconFile=$env:SystemRoot\System32\imageres.dll`r`nIconIndex=15`r`n")
 
+# Handy when other windows cover the widget. Skipped if the folder's name does not allow it.
+try {
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'Clear out promotions.lnk'))
+    $shortcut.TargetPath = $python
+    $shortcut.Arguments = "`"$root\review.pyw`""
+    $shortcut.WorkingDirectory = $root
+    $shortcut.IconLocation = "$env:SystemRoot\System32\imageres.dll,50"
+    $shortcut.Save()
+} catch { Write-Host 'No "Clear out promotions" shortcut was added. Use the link on the widget instead.' }
+
 if ($usesTask) { Start-ScheduledTask 'Inbox dashboard' }
 else { Start-Process $python -ArgumentList "`"$root\widget.pyw`"" -WorkingDirectory $root }
 Write-Host "`nInstalled. The widget is on your desktop and will start with Windows."

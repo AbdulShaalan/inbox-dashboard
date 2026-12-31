@@ -17,7 +17,7 @@ WIDTH = 340
 MAX_ATTENTION, MAX_APPLICATIONS = 5, 8
 
 BG, HOVER, TEXT, SOFT, LINE = "#1e2227", "#2a3037", "#eceef0", "#9ba4ae", "#30363d"
-BAD = "#ff8589"
+BAD, LINK = "#ff8589", "#74b3ff"
 STATUS_COLORS = {"offer": "#4cc38a", "interview": "#ffb057", "assessment": "#ffb057",
                  "applied": "#74b3ff", "no_response": SOFT, "rejected": BAD, "check_sender": BAD}
 
@@ -250,7 +250,15 @@ class Widget:
             self.row(app, shorten(app["company"], 26), shorten(app["role"] or "Role not stated", 44),
                      store.STATUS_LABELS[app["shown_status"]], STATUS_COLORS[app["shown_status"]])
         self.footer(apps, MAX_APPLICATIONS, "None found yet")
-        tk.Frame(self.frame, bg=BG, height=self.px(8)).pack()
+        tk.Frame(self.frame, bg=LINE, height=1).pack(fill="x", pady=(self.px(6), 0))
+        links = tk.Frame(self.frame, bg=BG)
+        links.pack(fill="x", padx=self.px(14), pady=self.px(8))
+        for side, text, action in (("left", "Clear out promotions", self.open_review),
+                                   ("right", "Open dashboard", self.open_dashboard)):
+            link = self.label(links, text, 9, LINK)
+            link.configure(cursor="hand2")
+            link.pack(side=side)
+            link.bind("<Button-1>", lambda e, run=action: run())
         self.place()
         self.drawn = snapshot
 

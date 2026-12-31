@@ -44,7 +44,7 @@ To remove it, run `uninstall.cmd` or `uninstall.command`, then delete the folder
 
 ### Clearing out promotions
 
-Nothing moves until you open *Clear out promotions…*, choose senders and save. After that:
+Click *Clear out promotions* at the bottom of the widget, or use the desktop shortcut on Windows. Nothing moves until you choose senders and save. After that:
 
 - Promotions move once a day to a folder called "Cleared by Inbox dashboard". **Nothing is deleted**, and *Put back last clear-out* reverses the latest one.
 - Promotions from new senders move too, unless you untick them. Newsletters stay unless you tick them.

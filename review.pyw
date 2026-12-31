@@ -10,6 +10,7 @@ import clear
 import store
 from platforms import system
 
+SHOW_FILE = store.DATA / "review.show"
 BG, TEXT, SOFT, LINE = "#ffffff", "#1c2024", "#5d6671", "#e3e6ea"
 
 
@@ -74,6 +75,10 @@ class Review:
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(window, width=e.width))
         self.root.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(system.wheel_steps(e.delta), "units"))
 
+        self.show_signal = SHOW_FILE.stat().st_mtime if SHOW_FILE.exists() else None
+        self.come_forward()
+        self.watch_signal()
+
         if clear.load_clear()["labels"]:
             self.fill()
         else:
@@ -86,6 +91,24 @@ class Review:
         return tk.Label(parent, text=text, bg=BG, fg=color, anchor="w", justify="left",
                         font=(system.FONT, size, "bold" if bold else "normal"),
                         wraplength=self.px(wrap) if wrap else 0)
+
+    # --- staying easy to find ---
+
+    def come_forward(self):
+        """Opens on top of everything once, then behaves like any other window."""
+        self.root.deiconify()
+        self.root.lift()
+        self.root.attributes("-topmost", True)
+        self.root.after(500, lambda: self.root.attributes("-topmost", False))
+        self.root.focus_force()
+
+    def watch_signal(self):
+        """Comes forward when you ask for this window while it is already open."""
+        signal = SHOW_FILE.stat().st_mtime if SHOW_FILE.exists() else None
+        if signal != self.show_signal:
+            self.show_signal = signal
+            self.come_forward()
+        self.root.after(500, self.watch_signal)
 
     # --- the list ---
 
@@ -207,6 +230,20 @@ class Review:
         wait()
 
 
+def main():
+    store.DATA.mkdir(parents=True, exist_ok=True)
+    with open(store.DATA / "review.lock", "w") as lock:
+        if not system.lock(lock):
+            SHOW_FILE.write_text(datetime.now().isoformat())   # the open window will notice
+            return
+        system.prepare_display()
+        try:
+            window = Review()
+        except Exception as error:   # there is no console to show it in
+            messagebox.showerror("Clear out promotions", f"This window could not open.\n\n{error}")
+            raise
+        window.root.mainloop()
+
+
 if __name__ == "__main__":
-    system.prepare_display()
-    Review().root.mainloop()
+    main()
